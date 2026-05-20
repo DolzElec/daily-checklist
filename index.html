@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Checklist</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f4f4fb;
+    padding: 28px 16px;
+    min-height: 100vh;
+    color: #1a1a2e;
+  }
+
+  .container { max-width: 520px; margin: 0 auto; }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 22px;
+  }
+
+  .header h1 { font-size: 1.6rem; font-weight: 800; color: #1a1a2e; }
+  .header .date { font-size: 0.85rem; color: #999; margin-top: 3px; }
+
+  .progress-ring { position: relative; width: 56px; height: 56px; flex-shrink: 0; }
+  .progress-ring svg { transform: rotate(-90deg); }
+  .pr-bg { fill: none; stroke: #e0e0ef; stroke-width: 5; }
+  .pr-fill { fill: none; stroke: #6c63ff; stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset 0.35s ease; }
+  .progress-text {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.72rem; font-weight: 800; color: #6c63ff;
+  }
+
+  .status-bar {
+    text-align: center;
+    font-size: 0.8rem;
+    padding: 7px 12px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+    display: none;
+  }
+  .status-bar.loading { background: #f0f0ff; color: #6c63ff; display: block; }
+  .status-bar.error { background: #fff0f0; color: #e05555; display: block; }
+
+  .add-area { display: flex; gap: 8px; margin-bottom: 22px; }
+
+  .add-input {
+    flex: 1; padding: 11px 14px;
+    border: 2px solid #e0e0ef; border-radius: 12px;
+    font-size: 0.95rem; outline: none;
+    background: white; color: #1a1a2e;
+    transition: border-color 0.2s;
+  }
+  .add-input:focus { border-color: #6c63ff; }
+  .add-input::placeholder { color: #bbb; }
+
+  .add-btn {
+    padding: 11px 20px; background: #6c63ff; color: white;
+    border: none; border-radius: 12px; font-size: 1.2rem;
+    font-weight: 700; cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+  }
+  .add-btn:hover { background: #5a52e0; }
+  .add-btn:active { transform: scale(0.95); }
+  .add-btn:disabled { background: #c0bdf0; cursor: not-allowed; }
+
+  .section-label {
+    font-size: 0.7rem; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 0.09em;
+    color: #b0b0c8; margin: 20px 0 9px 2px;
+  }
+
+  .items-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .item {
+    display: flex; align-items: center; gap: 12px;
+    background: white; border-radius: 13px; padding: 13px 14px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+    transition: opacity 0.25s;
+    animation: fadeIn 0.2s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  .item.done { opacity: 0.5; }
+
+  .check-btn {
+    width: 26px; height: 26px; min-width: 26px;
+    border-radius: 50%; border: 2px solid #d0d0e8;
+    background: transparent; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem; color: transparent; transition: all 0.2s;
+  }
+  .item.done .check-btn { background: #6c63ff; border-color: #6c63ff; color: white; }
+
+  .item-text {
+    flex: 1; font-size: 0.95rem; color: #1a1a2e;
+    transition: color 0.2s; word-break: break-word;
+  }
+  .item.done .item-text { text-decoration: line-through; color: #b0b0c0; }
+
+  .del-btn {
+    background: none; border: none; color: #d0d0e0;
+    cursor: pointer; font-size: 0.95rem; padding: 3px 5px;
+    border-radius: 7px; opacity: 0; pointer-events: none;
+    transition: color 0.15s, opacity 0.15s;
+  }
+  .item:hover .del-btn { opacity: 1; pointer-events: all; }
+  .del-btn:hover { color: #e05555; }
+
+  .empty { text-align: center; color: #ccc; font-size: 0.9rem; padding: 28px 0 8px; }
+
+  .clear-btn {
+    display: block; width: 100%; margin-top: 20px; padding: 10px;
+    background: none; border: 2px dashed #e0e0f0; border-radius: 12px;
+    color: #bbb; font-size: 0.85rem; cursor: pointer; transition: all 0.2s;
+  }
+  .clear-btn:hover { border-color: #e05555; color: #e05555; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div>
+      <h1>Daily Checklist</h1>
+      <div class="date" id="dateDisplay"></div>
+    </div>
+    <div class="progress-ring">
+      <svg width="56" height="56" viewBox="0 0 56 56">
+        <circle class="pr-bg" cx="28" cy="28" r="22"/>
+        <circle class="pr-fill" id="progressCircle" cx="28" cy="28" r="22"
+          stroke-dasharray="138" stroke-dashoffset="138"/>
+      </svg>
+      <div class="progress-text" id="progressText">0%</div>
+    </div>
+  </div>
+
+  <div class="status-bar" id="statusBar">Loading your tasks…</div>
+
+  <div class="add-area">
+    <input class="add-input" id="newItemInput" type="text" placeholder="Add a new task… then press Enter" maxlength="120"/>
+    <button class="add-btn" id="addBtn" title="Add task">+</button>
+  </div>
+
+  <div id="todoSection">
+    <div class="section-label">To Do</div>
+    <div class="items-list" id="todoList"></div>
+  </div>
+
+  <div id="doneSection" style="display:none">
+    <div class="section-label">Completed</div>
+    <div class="items-list" id="doneList"></div>
+  </div>
+
+  <div class="empty" id="emptyMsg"></div>
+
+  <button class="clear-btn" id="clearDoneBtn" style="display:none">
+    ✕ Clear completed tasks
+  </button>
+</div>
+
+<script>
+  const SUPABASE_URL = 'https://ofsazdhrgsxsnzrezbpt.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_rbcSQYe4vkBpTA1-aV0-kQ_-ZTdGPAC';
+  const API = `${SUPABASE_URL}/rest/v1/tasks`;
+
+  const headers = {
+    'apikey': SUPABASE_KEY,
+    'Authorization': `Bearer ${SUPABASE_KEY}`,
+    'Content-Type': 'application/json',
+    'Prefer': 'return=representation'
+  };
+
+  let items = [];
+
+  const todoList = document.getElementById('todoList');
+  const doneList = document.getElementById('doneList');
+  const input = document.getElementById('newItemInput');
+  const addBtn = document.getElementById('addBtn');
+  const progressCircle = document.getElementById('progressCircle');
+  const progressText = document.getElementById('progressText');
+  const emptyMsg = document.getElementById('emptyMsg');
+  const clearDoneBtn = document.getElementById('clearDoneBtn');
+  const doneSection = document.getElementById('doneSection');
+  const statusBar = document.getElementById('statusBar');
+
+  document.getElementById('dateDisplay').textContent =
+    new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+  function showStatus(msg, type) {
+    statusBar.textContent = msg;
+    statusBar.className = 'status-bar ' + type;
+  }
+  function hideStatus() { statusBar.className = 'status-bar'; }
+
+  async function loadItems() {
+    showStatus('Loading your tasks…', 'loading');
+    try {
+      const res = await fetch(`${API}?order=created_at.asc`, { headers });
+      if (!res.ok) throw new Error('Failed to load');
+      items = await res.json();
+      hideStatus();
+      render();
+    } catch(e) {
+      showStatus('Could not connect — check your internet connection.', 'error');
+    }
+  }
+
+  async function addItem(text) {
+    text = text.trim();
+    if (!text) return;
+    addBtn.disabled = true;
+    try {
+      const res = await fetch(API, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ text, done: false })
+      });
+      if (!res.ok) throw new Error('Failed to add');
+      const [newItem] = await res.json();
+      items.push(newItem);
+      render();
+    } catch(e) {
+      showStatus('Could not add task — try again.', 'error');
+      setTimeout(hideStatus, 3000);
+    }
+    addBtn.disabled = false;
+  }
+
+  async function toggle(id) {
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    const newDone = !item.done;
+    item.done = newDone;
+    render();
+    try {
+      await fetch(`${API}?id=eq.${id}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ done: newDone })
+      });
+    } catch(e) {
+      item.done = !newDone;
+      render();
+    }
+  }
+
+  async function remove(id) {
+    items = items.filter(i => i.id !== id);
+    render();
+    try {
+      await fetch(`${API}?id=eq.${id}`, { method: 'DELETE', headers });
+    } catch(e) {
+      showStatus('Could not delete task — try again.', 'error');
+      setTimeout(() => { loadItems(); }, 2000);
+    }
+  }
+
+  async function clearDone() {
+    const doneIds = items.filter(i => i.done).map(i => i.id);
+    items = items.filter(i => !i.done);
+    render();
+    try {
+      await fetch(`${API}?done=eq.true`, { method: 'DELETE', headers });
+    } catch(e) {
+      loadItems();
+    }
+  }
+
+  function render() {
+    const todo = items.filter(i => !i.done);
+    const done = items.filter(i => i.done);
+
+    todoList.innerHTML = '';
+    doneList.innerHTML = '';
+    todo.forEach(i => todoList.appendChild(makeEl(i)));
+    done.forEach(i => doneList.appendChild(makeEl(i)));
+
+    emptyMsg.textContent = items.length === 0 ? 'No tasks yet — add one above!' : '';
+    doneSection.style.display = done.length > 0 ? 'block' : 'none';
+    clearDoneBtn.style.display = done.length > 0 ? 'block' : 'none';
+
+    const pct = items.length === 0 ? 0 : Math.round((done.length / items.length) * 100);
+    progressCircle.style.strokeDashoffset = 138 - (pct / 100) * 138;
+    progressText.textContent = pct + '%';
+  }
+
+  function makeEl(item) {
+    const div = document.createElement('div');
+    div.className = 'item' + (item.done ? ' done' : '');
+
+    const checkBtn = document.createElement('button');
+    checkBtn.className = 'check-btn';
+    checkBtn.innerHTML = '✓';
+    checkBtn.addEventListener('click', () => toggle(item.id));
+
+    const span = document.createElement('span');
+    span.className = 'item-text';
+    span.textContent = item.text;
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'del-btn';
+    delBtn.innerHTML = '✕';
+    delBtn.addEventListener('click', () => remove(item.id));
+
+    div.appendChild(checkBtn);
+    div.appendChild(span);
+    div.appendChild(delBtn);
+    return div;
+  }
+
+  addBtn.addEventListener('click', () => {
+    addItem(input.value);
+    input.value = '';
+    input.focus();
+  });
+
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { addItem(input.value); input.value = ''; }
+  });
+
+  clearDoneBtn.addEventListener('click', clearDone);
+
+  loadItems();
+</script>
+</body>
+</html>
